@@ -49,6 +49,29 @@ export function atualizarChave(numero, token, { tipo, valor }) {
   });
 }
 
+// Favoritos de transferência da conta (destinos salvos com apelido, guardados no
+// banco da instituição). Exigem login.
+export function listarFavoritos(numero, token) {
+  return request({ method: 'GET', path: `/contas/${encodeURIComponent(numero)}/favoritos`, token });
+}
+
+export function adicionarFavorito(numero, token, { apelido, chave, idInstituicao, numeroConta, nome }) {
+  return request({
+    method: 'POST',
+    path: `/contas/${encodeURIComponent(numero)}/favoritos`,
+    token,
+    body: { apelido, chave: chave || null, idInstituicao, numeroConta, nome },
+  });
+}
+
+export function removerFavorito(numero, token, id) {
+  return request({
+    method: 'DELETE',
+    path: `/contas/${encodeURIComponent(numero)}/favoritos/${encodeURIComponent(id)}`,
+    token,
+  });
+}
+
 // Resolve o destino de uma transferência (por chave OU instituição+conta). A
 // instituição pergunta ao Banco Central, que roteia para a instituição de destino.
 export function resolverDestino({ chave, instituicao, conta }) {

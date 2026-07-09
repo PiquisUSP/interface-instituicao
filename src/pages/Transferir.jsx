@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react';
-import { mensagemErro, resolverDestino } from '../api/client.js';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  adicionarFavorito,
+  listarFavoritos,
+  mensagemErro,
+  removerFavorito,
+  resolverDestino,
+} from '../api/client.js';
 import { formatarCentavos } from '../format.js';
 import Logo from '../components/Logo.jsx';
 
@@ -25,7 +31,7 @@ function IconeCarteira() {
 }
 
 export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
-  const { numeroConta } = sessao;
+  const { numeroConta, token } = sessao;
   const origemSub = `${banco.nome} · Conta ${numeroConta}`;
 
   const [etapa, setEtapa] = useState('form'); // form | revisao | falha
@@ -39,9 +45,50 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   const [erro, setErro] = useState('');
   const [destino, setDestino] = useState(null); // { id, conta, nome }
   const [preview, setPreview] = useState({ estado: 'idle', destino: null, alvo: '' }); // idle|buscando|ok|nao
+  const [favoritos, setFavoritos] = useState([]);
+  const [salvar, setSalvar] = useState(false); // marcar o destino como favorito
+  const [apelido, setApelido] = useState('');
 
   const destinoOk = modo === 'chave' ? chave.trim() !== '' : conta.trim() !== '';
   const podeAvancar = centavos > 0 && destinoOk;
+
+  // O destino já está entre os favoritos? Então não oferece salvar de novo.
+  const jaFavorito =
+    !!destino &&
+    favoritos.some((f) => f.idInstituicao === destino.id && f.numeroConta === destino.conta);
+
+  // Favoritos ficam no servidor (banco da instituição). Traz ao abrir e recarrega
+  // depois de salvar/remover.
+  const carregarFavoritos = useCallback(async () => {
+    const resp = await listarFavoritos(numeroConta, token);
+    if (resp.status === 200 && resp.data) {
+      setFavoritos(resp.data.favoritos ?? []);
+    }
+  }, [numeroConta, token]);
+
+  useEffect(() => {
+    carregarFavoritos();
+  }, [carregarFavoritos]);
+
+  // Escolher um favorito preenche o destino; o preview resolve sozinho em seguida.
+  function escolherFavorito(f) {
+    setErro('');
+    if (f.chave) {
+      setModo('chave');
+      setChave(f.chave);
+    } else {
+      setModo('conta');
+      setInstId(f.idInstituicao);
+      setConta(f.numeroConta);
+    }
+  }
+
+  async function excluirFavorito(id) {
+    const resp = await removerFavorito(numeroConta, token, id);
+    if (resp.status === 204 || resp.status === 200) {
+      setFavoritos((atuais) => atuais.filter((f) => f.id !== id));
+    }
+  }
 
   // Feedback ao vivo: assim que a chave (ou instituição + conta) resolve de verdade, já
   // mostra pra quem vai o dinheiro, antes de prosseguir. Debounce pra não consultar o
@@ -116,6 +163,18 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
 
   function transferir() {
     setEnviando(true);
+    // Marcou favoritar? Salva antes, independente do resultado da transferência.
+    if (salvar && apelido.trim() && !jaFavorito) {
+      adicionarFavorito(numeroConta, token, {
+        apelido: apelido.trim(),
+        chave: modo === 'chave' ? chave.trim() : null,
+        idInstituicao: destino.id,
+        numeroConta: destino.conta,
+        nome: destino.nome,
+      }).then((resp) => {
+        if (resp.status === 201) carregarFavoritos();
+      });
+    }
     // Esboço: segura 5s e cai na tela de falha (a coordenação real ainda não roda).
     setTimeout(() => {
       setEnviando(false);
@@ -198,6 +257,36 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                   />
                 </div>
               </div>
+
+              {favoritos.length > 0 && (
+                <div className="tx-secao">
+                  <p className="tx-secao-titulo">Favoritos</p>
+                  <div className="fav-list">
+                    {favoritos.map((f) => (
+                      <div key={f.id} className="fav-item">
+                        <button type="button" className="fav-pick" onClick={() => escolherFavorito(f)}>
+                          <span className="item-card-icone avatar">{(f.apelido || '?').charAt(0)}</span>
+                          <div className="item-card-corpo">
+                            <div className="item-card-titulo">{f.apelido}</div>
+                            <div className="item-card-sub">
+                              {f.nome || `Conta ${f.numeroConta}`}
+                              {f.chave ? ` · ${f.chave}` : ''}
+                            </div>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          className="fav-remover"
+                          onClick={() => excluirFavorito(f.id)}
+                          aria-label={`Remover favorito ${f.apelido}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="tx-secao">
                 <p className="tx-secao-titulo">Quem vai receber</p>
@@ -301,6 +390,33 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
 
               {cardDestino('Quem vai receber')}
               {cardOrigem}
+
+              {!jaFavorito && (
+                <div className="tx-secao">
+                  <label className="fav-check">
+                    <input
+                      type="checkbox"
+                      checked={salvar}
+                      onChange={(e) => setSalvar(e.target.checked)}
+                      disabled={enviando}
+                    />
+                    <span>Salvar como favorito</span>
+                  </label>
+                  {salvar && (
+                    <div className="field">
+                      <input
+                        value={apelido}
+                        onChange={(e) => setApelido(e.target.value)}
+                        placeholder="Apelido (ex.: Maria, Aluguel)"
+                        maxLength={40}
+                        autoComplete="off"
+                        disabled={enviando}
+                        aria-label="Apelido do favorito"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {enviando && (
                 <div className="alerta aviso" role="status">
