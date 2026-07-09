@@ -2,7 +2,7 @@
   "nome": "Vetor",
   "slogan": "Seu dinheiro, na direção certa.",
   "instituicaoId": "INST-0003",
-  "apiBaseUrl": "http://localhost:8081",
+  "apiBaseUrl": "http://localhost:8083",
   "logo": "logo.svg",
   "cores": {
     "claro": { "primaria": "#c2410c", "texto": "#ffffff" },
