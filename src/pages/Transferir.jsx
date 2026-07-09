@@ -3,12 +3,15 @@ import { mensagemErro, resolverDestino } from '../api/client.js';
 import { formatarCentavos } from '../format.js';
 import Logo from '../components/Logo.jsx';
 
-// Instituições de destino. Numa versão real viriam do Banco Central; aqui ficam fixas.
+// Bancos de destino que a pessoa pode escolher pelo número da conta.
 const INSTITUICOES = [
   { id: 'INST-0001', nome: 'Banco Meridiano' },
   { id: 'INST-0002', nome: 'Aurora' },
   { id: 'INST-0003', nome: 'Vetor' },
 ];
+
+const NOME_POR_ID = Object.fromEntries(INSTITUICOES.map((i) => [i.id, i.nome]));
+const nomeBanco = (id) => NOME_POR_ID[id] || id;
 
 function IconeCarteira() {
   return (
@@ -23,7 +26,7 @@ function IconeCarteira() {
 
 export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   const { numeroConta } = sessao;
-  const origemSub = `${banco.instituicaoId} · ${numeroConta}`;
+  const origemSub = `${banco.nome} · Conta ${numeroConta}`;
 
   const [etapa, setEtapa] = useState('form'); // form | revisao | falha
   const [enviando, setEnviando] = useState(false);
@@ -151,7 +154,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
           <div className="item-card-corpo">
             <div className="item-card-titulo">{destino.nome}</div>
             <div className="item-card-sub">
-              {destino.id} · {destino.conta}
+              {nomeBanco(destino.id)} · Conta {destino.conta}
             </div>
           </div>
         </div>
@@ -211,7 +214,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                     className={modo === 'conta' ? 'ativo' : ''}
                     onClick={() => setModo('conta')}
                   >
-                    Instituição e conta
+                    Banco e conta
                   </button>
                 </div>
 
@@ -231,7 +234,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                       <select
                         value={instId}
                         onChange={(e) => setInstId(e.target.value)}
-                        aria-label="Instituição de destino"
+                        aria-label="Banco de destino"
                       >
                         {INSTITUICOES.map((i) => (
                           <option key={i.id} value={i.id}>
@@ -266,7 +269,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                     <div className="item-card-corpo">
                       <div className="item-card-titulo">{preview.destino.nome}</div>
                       <div className="item-card-sub">
-                        {preview.destino.id} · {preview.destino.conta}
+                        {nomeBanco(preview.destino.id)} · Conta {preview.destino.conta}
                       </div>
                     </div>
                     <span className="tx-preview-check" aria-hidden="true">✓</span>
@@ -301,7 +304,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
 
               {enviando && (
                 <div className="alerta aviso" role="status">
-                  Enviando ao Banco Central e aguardando confirmação…
+                  Confirmando sua transferência…
                 </div>
               )}
 
@@ -326,8 +329,8 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
               <div className="tx-central">
                 <p className="tx-central-titulo neg">Transferência não concluída</p>
                 <p className="tx-central-texto">
-                  O Banco Central não confirmou a operação a tempo. Para não arriscar
-                  inconsistência, nada foi debitado.
+                  Não conseguimos confirmar a transferência a tempo. Por segurança,
+                  nenhum valor saiu da sua conta.
                 </p>
               </div>
 
@@ -338,7 +341,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                 <div className="item-card">
                   <div className="item-card-corpo">
                     <div className="item-card-titulo">{formatarCentavos(centavos)}</div>
-                    <div className="item-card-sub" style={{ color: 'var(--neg)' }}>ABORTADA</div>
+                    <div className="item-card-sub" style={{ color: 'var(--neg)' }}>Não concluída</div>
                   </div>
                 </div>
               </div>

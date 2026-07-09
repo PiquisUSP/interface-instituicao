@@ -287,7 +287,8 @@ function ChavesPiquis({ banco, numeroConta, token, cpf }) {
         </ul>
       )}
       <p className="chave-nota">
-        Cadastrar chaves é opcional — as suas chaves aparecem aqui em cima.
+        Cadastrar chave é opcional, mas facilita receber: quem te paga usa a
+        chave no lugar do número da conta.
       </p>
     </section>
   );

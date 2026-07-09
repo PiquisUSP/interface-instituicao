@@ -48,7 +48,7 @@ export default function CriarConta({ banco, onVoltar }) {
         <form className="auth-form" onSubmit={criar}>
           <h2>Abrir uma conta</h2>
           <p className="hint">
-            Só precisamos do seu CPF e de uma senha — leva menos de um minuto.
+            É rápido: seu nome, CPF e uma senha. Leva menos de um minuto.
           </p>
           <div className="field">
             <label htmlFor="criarNome">Nome</label>

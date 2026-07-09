@@ -17,7 +17,7 @@ export default function Login({ banco, numeroInicial, onLogado, onCriarConta }) 
     if (resp.status === 200 && resp.data) {
       onLogado(resp.data); // { token, numeroConta }
     } else {
-      setErro(mensagemErro(resp, 'Credenciais inválidas.'));
+      setErro(mensagemErro(resp, 'Conta ou senha incorretos.'));
     }
   }
 
