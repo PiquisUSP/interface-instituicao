@@ -4,8 +4,8 @@
 const request = (req) => window.api.request(req);
 
 // O número da conta fica por conta do servidor, que gera um novo.
-export function criarConta({ cpf, senha }) {
-  return request({ method: 'POST', path: '/contas', body: { cpf, senha } });
+export function criarConta({ cpf, nome, senha }) {
+  return request({ method: 'POST', path: '/contas', body: { cpf, nome, senha } });
 }
 
 export function login({ numeroConta, senha }) {
@@ -25,6 +25,11 @@ export function consultarExtrato(numero, token) {
   return request({ method: 'GET', path: `/contas/${encodeURIComponent(numero)}/extrato`, token });
 }
 
+// Chaves já atreladas a esta conta (o servidor devolve só os valores).
+export function listarChaves(numero, token) {
+  return request({ method: 'GET', path: `/contas/${encodeURIComponent(numero)}/chaves`, token });
+}
+
 export function registrarChave(numero, token, { tipo, valor }) {
   return request({
     method: 'POST',
@@ -42,6 +47,16 @@ export function atualizarChave(numero, token, { tipo, valor }) {
     token,
     body: { tipo, valor },
   });
+}
+
+// Resolve o destino de uma transferência (por chave OU instituição+conta). A
+// instituição pergunta ao Banco Central, que roteia para a instituição de destino.
+export function resolverDestino({ chave, instituicao, conta }) {
+  const p = new URLSearchParams();
+  if (chave) p.set('chave', chave);
+  if (instituicao) p.set('instituicao', instituicao);
+  if (conta) p.set('conta', conta);
+  return request({ method: 'GET', path: `/destino?${p.toString()}` });
 }
 
 /** Converte uma resposta de erro em mensagem amigável para o usuário. */

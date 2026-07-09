@@ -4,13 +4,29 @@ import {
   consultarConta,
   consultarExtrato,
   consultarSaldo,
+  listarChaves,
   mensagemErro,
   registrarChave,
 } from '../api/client.js';
-import { formatarCentavos, formatarDataHora } from '../format.js';
+import { formatarCentavos, formatarDataHora, mascararCpf } from '../format.js';
 import Logo from '../components/Logo.jsx';
+import Transferir from './Transferir.jsx';
 
 const TIPOS_CHAVE = ['CPF', 'TELEFONE', 'EMAIL', 'ALEATORIA'];
+
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const soDigitos = (s) => (s ?? '').replace(/\D/g, '');
+
+// O servidor devolve só o valor da chave, sem o tipo. Deduzimos pelo formato:
+// e-mail tem @, chave aleatória é um UUID, e um valor igual ao CPF do dono é do
+// tipo CPF; o resto tratamos como telefone.
+function inferirTipo(valor, cpf) {
+  if (!valor) return 'ALEATORIA';
+  if (valor.includes('@')) return 'EMAIL';
+  if (RE_UUID.test(valor)) return 'ALEATORIA';
+  if (cpf && soDigitos(valor) === soDigitos(cpf)) return 'CPF';
+  return 'TELEFONE';
+}
 
 export default function Painel({ banco, sessao, onSair }) {
   const { token, numeroConta } = sessao;
@@ -18,8 +34,10 @@ export default function Painel({ banco, sessao, onSair }) {
   const [saldo, setSaldo] = useState(null);
   const [transacoes, setTransacoes] = useState(null);
   const [cpf, setCpf] = useState('');
+  const [nome, setNome] = useState('');
   const [erroConsulta, setErroConsulta] = useState('');
   const [atualizando, setAtualizando] = useState(false);
+  const [transferindo, setTransferindo] = useState(false);
 
   const atualizar = useCallback(async () => {
     setAtualizando(true);
@@ -33,7 +51,10 @@ export default function Painel({ banco, sessao, onSair }) {
     if (s.status === 200 && s.data) setSaldo(s.data.saldoCentavos);
     else setErroConsulta(mensagemErro(s, 'Não foi possível consultar o saldo.'));
     if (x.status === 200 && x.data) setTransacoes(x.data.transacoes ?? []);
-    if (c.status === 200 && c.data) setCpf(c.data.cpf ?? '');
+    if (c.status === 200 && c.data) {
+      setCpf(c.data.cpf ?? '');
+      setNome(c.data.nome ?? '');
+    }
   }, [numeroConta, token]);
 
   useEffect(() => {
@@ -46,7 +67,12 @@ export default function Painel({ banco, sessao, onSair }) {
         <Logo className="logo logo-media" />
         <span className="app-header-nome">{banco.nome}</span>
         <div className="app-header-direita">
-          <span className="conta-chip">Conta {numeroConta}</span>
+          <div className="usuario">
+            <span className="usuario-nome">{nome || '—'}</span>
+            <span className="usuario-sub">
+              {mascararCpf(cpf)} · Conta {numeroConta}
+            </span>
+          </div>
           <button className="btn-sair" type="button" onClick={onSair}>
             Sair
           </button>
@@ -64,6 +90,13 @@ export default function Painel({ banco, sessao, onSair }) {
             </div>
             <div className="saldo-valor">{saldo === null ? '—' : formatarCentavos(saldo)}</div>
             {erroConsulta && <div className="alerta erro" role="alert">{erroConsulta}</div>}
+            <button
+              className="btn-primary saldo-acao"
+              type="button"
+              onClick={() => setTransferindo(true)}
+            >
+              Transferir
+            </button>
           </section>
 
           <ChavesPiquis banco={banco} numeroConta={numeroConta} token={token} cpf={cpf} />
@@ -76,6 +109,9 @@ export default function Painel({ banco, sessao, onSair }) {
           <Extrato transacoes={transacoes} numeroConta={numeroConta} />
         </section>
       </div>
+      {transferindo && (
+        <Transferir banco={banco} sessao={sessao} saldoCentavos={saldo} onClose={() => setTransferindo(false)} />
+      )}
     </div>
   );
 }
@@ -116,8 +152,10 @@ function ChavesPiquis({ banco, numeroConta, token, cpf }) {
   const [valor, setValor] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
-  // O servidor não devolve as chaves já cadastradas, então guardamos
-  // aqui só as que a pessoa criar enquanto estiver logada.
+  // O servidor é a fonte da verdade da lista: ele guarda só o valor de cada
+  // chave (o tipo é deduzido na hora de exibir). Recarregamos ao abrir e depois
+  // de cada cadastro — assim a chave aleatória aparece com o valor real gerado
+  // lá, e não como um rótulo genérico.
   const [chaves, setChaves] = useState([]);
   // Preenchida quando o servidor avisa que a chave já existe em outro banco:
   // a pessoa decide se cancela ou traz a chave para cá.
@@ -128,10 +166,17 @@ function ChavesPiquis({ banco, numeroConta, token, cpf }) {
   const tipoCpf = tipo === 'CPF';
   const valorFinal = aleatoria ? null : tipoCpf ? cpf : valor.trim();
 
-  function registrou(data) {
-    setChaves((antes) => [...antes, { tipo: data.tipo, valor: data.valor }]);
-    setValor('');
-  }
+  const carregarChaves = useCallback(async () => {
+    const resp = await listarChaves(numeroConta, token);
+    if (resp.status === 200 && resp.data) {
+      setChaves((resp.data.chaves ?? []).map((valor) => ({ valor })));
+    }
+  }, [numeroConta, token]);
+
+  // Ao abrir o painel, traz as chaves que a conta já tinha no servidor.
+  useEffect(() => {
+    carregarChaves();
+  }, [carregarChaves]);
 
   async function cadastrar(e) {
     e.preventDefault();
@@ -141,27 +186,29 @@ function ChavesPiquis({ banco, numeroConta, token, cpf }) {
       tipo,
       valor: valorFinal,
     });
-    setCarregando(false);
     if (resp.status === 201 && resp.data) {
-      registrou(resp.data);
+      setValor('');
+      await carregarChaves();
     } else if (resp.status === 409) {
       setConflito({ tipo, valor: valorFinal });
     } else {
       setErro(mensagemErro(resp, 'Não foi possível cadastrar a chave.'));
     }
+    setCarregando(false);
   }
 
   async function trazerChave() {
     setErro('');
     setCarregando(true);
     const resp = await atualizarChave(numeroConta, token, conflito);
-    setCarregando(false);
     setConflito(null);
     if (resp.status === 200 && resp.data) {
-      registrou(resp.data);
+      setValor('');
+      await carregarChaves();
     } else {
       setErro(mensagemErro(resp, 'Não foi possível trazer a chave.'));
     }
+    setCarregando(false);
   }
 
   return (
@@ -232,15 +279,15 @@ function ChavesPiquis({ banco, numeroConta, token, cpf }) {
       {chaves.length > 0 && (
         <ul className="chave-list">
           {chaves.map((c, i) => (
-            <li key={i}>
-              <span className="chave-tipo">{c.tipo}</span>
-              <span className="chave-valor">{c.valor ?? 'chave aleatória cadastrada'}</span>
+            <li key={c.valor ?? i}>
+              <span className="chave-tipo">{inferirTipo(c.valor, cpf)}</span>
+              <span className="chave-valor">{c.valor}</span>
             </li>
           ))}
         </ul>
       )}
       <p className="chave-nota">
-        Cadastrar chaves é opcional — as que você criar aparecem aqui em cima.
+        Cadastrar chaves é opcional — as suas chaves aparecem aqui em cima.
       </p>
     </section>
   );

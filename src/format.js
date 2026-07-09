@@ -17,3 +17,10 @@ export function formatarDataHora(iso) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : dataHora.format(d);
 }
+
+// Mostra só o fim do CPF (•••.•••.247-25) — não expõe o número inteiro na tela.
+export function mascararCpf(cpf) {
+  const d = (cpf ?? '').replace(/\D/g, '');
+  if (d.length !== 11) return cpf || '';
+  return `•••.•••.${d.slice(6, 9)}-${d.slice(9)}`;
+}

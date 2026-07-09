@@ -3,6 +3,7 @@ import { criarConta, mensagemErro } from '../api/client.js';
 import BrandPanel from '../components/BrandPanel.jsx';
 
 export default function CriarConta({ banco, onVoltar }) {
+  const [nome, setNome] = useState('');
   const [cpf, setCpf] = useState('');
   const [senha, setSenha] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
@@ -18,7 +19,7 @@ export default function CriarConta({ banco, onVoltar }) {
       return;
     }
     setCarregando(true);
-    const resp = await criarConta({ cpf: cpf.trim(), senha });
+    const resp = await criarConta({ cpf: cpf.trim(), nome: nome.trim(), senha });
     setCarregando(false);
     if (resp.status === 201 && resp.data) {
       setNumeroCriado(resp.data.numeroConta);
@@ -50,6 +51,17 @@ export default function CriarConta({ banco, onVoltar }) {
             Só precisamos do seu CPF e de uma senha — leva menos de um minuto.
           </p>
           <div className="field">
+            <label htmlFor="criarNome">Nome</label>
+            <input
+              id="criarNome"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              placeholder="Seu nome completo"
+              autoComplete="off"
+              autoFocus
+            />
+          </div>
+          <div className="field">
             <label htmlFor="criarCpf">CPF</label>
             <input
               id="criarCpf"
@@ -57,7 +69,6 @@ export default function CriarConta({ banco, onVoltar }) {
               onChange={(e) => setCpf(e.target.value)}
               placeholder="529.982.247-25"
               autoComplete="off"
-              autoFocus
             />
           </div>
           <div className="field">
@@ -84,7 +95,7 @@ export default function CriarConta({ banco, onVoltar }) {
           <button
             className="btn-primary"
             type="submit"
-            disabled={carregando || !cpf.trim() || !senha || !confirmacao}
+            disabled={carregando || !nome.trim() || !cpf.trim() || !senha || !confirmacao}
           >
             {carregando ? 'Criando…' : 'Criar conta'}
           </button>
