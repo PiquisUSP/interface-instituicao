@@ -1,0 +1,11 @@
+{
+  "nome": "Banco Meridiano",
+  "slogan": "Tradição que se replica.",
+  "instituicaoId": "INST-0001",
+  "apiBaseUrl": "http://localhost:8081",
+  "logo": "logo.svg",
+  "cores": {
+    "claro": { "primaria": "#0b5c49", "texto": "#ffffff" },
+    "escuro": { "primaria": "#45c4a3", "texto": "#08110e" }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "interface-instituicao",
+  "version": "1.0.0",
+  "description": "Interface desktop white-label da instituição bancária (DSID)",
+  "author": "DSID",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k -s first \"vite\" \"wait-on tcp:127.0.0.1:5173 && node scripts/electron-dev.js\"",
+    "dev:meridiano": "cross-env BANCO=meridiano npm run dev",
+    "dev:aurora": "cross-env BANCO=aurora npm run dev",
+    "dev:vetor": "cross-env BANCO=vetor npm run dev",
+    "build": "vite build",
+    "dist": "node scripts/dist.js",
+    "dist:all": "node scripts/dist.js --all"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0",
+    "vite": "^6.0.0",
+    "wait-on": "^8.0.0"
+  }
+}
