@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { mensagemErro, resolverDestino } from '../api/client.js';
 import { formatarCentavos } from '../format.js';
 import Logo from '../components/Logo.jsx';
@@ -35,9 +35,43 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   const [chave, setChave] = useState('');
   const [erro, setErro] = useState('');
   const [destino, setDestino] = useState(null); // { id, conta, nome }
+  const [preview, setPreview] = useState({ estado: 'idle', destino: null, alvo: '' }); // idle|buscando|ok|nao
 
   const destinoOk = modo === 'chave' ? chave.trim() !== '' : conta.trim() !== '';
   const podeAvancar = centavos > 0 && destinoOk;
+
+  // Feedback ao vivo: assim que a chave (ou instituição + conta) resolve de verdade, já
+  // mostra pra quem vai o dinheiro, antes de prosseguir. Debounce pra não consultar o
+  // Banco Central a cada tecla; a resposta boa é reaproveitada no "Continuar".
+  useEffect(() => {
+    const alvo = modo === 'chave' ? chave.trim() : conta.trim();
+    if (!alvo) {
+      setPreview({ estado: 'idle', destino: null, alvo: '' });
+      return undefined;
+    }
+    let cancelado = false;
+    setPreview((p) => ({ ...p, estado: 'buscando' }));
+    const args = modo === 'chave' ? { chave: alvo } : { instituicao: instId, conta: alvo };
+    const t = setTimeout(async () => {
+      const resp = await resolverDestino(args);
+      if (cancelado) return;
+      if (resp.status === 200 && resp.data) {
+        setPreview({
+          estado: 'ok',
+          alvo,
+          destino: { id: resp.data.idInstituicao, conta: resp.data.numeroConta, nome: resp.data.nome },
+        });
+      } else if (resp.status === 404) {
+        setPreview({ estado: 'nao', destino: null, alvo });
+      } else {
+        setPreview({ estado: 'idle', destino: null, alvo });
+      }
+    }, 500);
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
+  }, [modo, chave, conta, instId]);
 
   function onValor(e) {
     const d = e.target.value.replace(/\D/g, '');
@@ -53,6 +87,15 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
       return;
     }
     setErro('');
+
+    // Já resolvido no preview? Aproveita e vai direto pra revisão.
+    const alvo = modo === 'chave' ? chave.trim() : conta.trim();
+    if (preview.estado === 'ok' && preview.alvo === alvo && preview.destino) {
+      setDestino(preview.destino);
+      setEtapa('revisao');
+      return;
+    }
+
     setResolvendo(true);
     const args = modo === 'chave' ? { chave: chave.trim() } : { instituicao: instId, conta: conta.trim() };
     const resp = await resolverDestino(args);
@@ -207,6 +250,32 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                       />
                     </div>
                   </>
+                )}
+
+                {preview.estado === 'buscando' && (
+                  <div className="tx-preview buscando">
+                    <span className="ponto" aria-hidden="true" />
+                    Procurando destinatário…
+                  </div>
+                )}
+                {preview.estado === 'ok' && preview.destino && (
+                  <div className="tx-preview ok">
+                    <span className="item-card-icone avatar">
+                      {(preview.destino.nome || '?').charAt(0)}
+                    </span>
+                    <div className="item-card-corpo">
+                      <div className="item-card-titulo">{preview.destino.nome}</div>
+                      <div className="item-card-sub">
+                        {preview.destino.id} · {preview.destino.conta}
+                      </div>
+                    </div>
+                    <span className="tx-preview-check" aria-hidden="true">✓</span>
+                  </div>
+                )}
+                {preview.estado === 'nao' && (
+                  <div className="tx-preview nao" role="status">
+                    Nenhuma conta encontrada para {modo === 'chave' ? 'essa chave' : 'esses dados'}.
+                  </div>
                 )}
               </div>
 
