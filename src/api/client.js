@@ -83,6 +83,15 @@ export function removerFavorito(numero, token, id) {
   });
 }
 
+export function transferir(numero, token, { idInstituicaoDestino, contaDestino, valorCentavos }) {
+  return request({
+    method: 'POST',
+    path: `/contas/${encodeURIComponent(numero)}/transferir`,
+    token,
+    body: { idInstituicaoDestino, contaDestino, valorCentavos },
+  });
+}
+
 // Resolve o destino de uma transferência (por chave OU instituição+conta). A
 // instituição pergunta ao Banco Central, que roteia para a instituição de destino.
 export function resolverDestino({ chave, instituicao, conta }) {

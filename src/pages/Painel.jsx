@@ -168,7 +168,13 @@ export default function Painel({ banco, sessao, onSair }) {
         </section>
       </div>
       {transferindo && (
-        <Transferir banco={banco} sessao={sessao} saldoCentavos={saldo} onClose={() => setTransferindo(false)} />
+        <Transferir
+          banco={banco}
+          sessao={sessao}
+          saldoCentavos={saldo}
+          onClose={() => setTransferindo(false)}
+          onTransferido={atualizar}
+        />
       )}
       {cobrando && (
         <Cobrar banco={banco} numeroConta={numeroConta} onClose={() => setCobrando(false)} />

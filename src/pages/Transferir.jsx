@@ -5,6 +5,7 @@ import {
   mensagemErro,
   removerFavorito,
   resolverDestino,
+  transferir,
 } from '../api/client.js';
 import { formatarCentavos } from '../format.js';
 import {
@@ -39,7 +40,7 @@ function IconeCarteira() {
   );
 }
 
-export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
+export default function Transferir({ banco, sessao, saldoCentavos, onClose, onTransferido }) {
   const { numeroConta, token } = sessao;
   const origemSub = `${banco.nome} · Conta ${numeroConta}`;
   const avisar = useToast();
@@ -60,6 +61,8 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   const [apelido, setApelido] = useState('');
   // Favorito esperando a pessoa confirmar a remoção no modal.
   const [removendo, setRemovendo] = useState(null);
+  // Por que a transferência não saiu — mostrado na tela de falha.
+  const [motivoFalha, setMotivoFalha] = useState('');
 
   const drawerRef = useRef(null);
 
@@ -234,7 +237,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
     }
   }
 
-  function transferir() {
+  async function efetivar() {
     setEnviando(true);
     // Marcou favoritar? Salva antes, independente do resultado da transferência.
     if (salvar && apelido.trim() && !jaFavorito) {
@@ -251,12 +254,26 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
         }
       });
     }
-    // Esboço: segura 5s e cai na tela de falha (a coordenação real ainda não roda).
-    // Quando ela existir: resposta 2xx → setEtapa('sucesso'); erro/timeout → 'falha'.
-    setTimeout(() => {
-      setEnviando(false);
+    const resp = await transferir(numeroConta, token, {
+      idInstituicaoDestino: destino.id,
+      contaDestino: destino.conta,
+      valorCentavos: centavos,
+    });
+    setEnviando(false);
+    if (resp.status === 200) {
+      setEtapa('sucesso');
+      // O saldo e o extrato do painel mudaram — pede para recarregar já.
+      onTransferido?.();
+    } else {
+      setMotivoFalha(
+        resp.status === 502
+          ? 'O Banco Central está fora do ar agora. Por segurança, nenhum valor saiu da sua conta.'
+          : resp.status === 0
+            ? 'Não conseguimos falar com o seu banco. Por segurança, nenhum valor saiu da sua conta.'
+            : 'As instituições não confirmaram a transferência. Por segurança, nenhum valor saiu da sua conta.'
+      );
       setEtapa('falha');
-    }, 5000);
+    }
   }
 
   const valorInput = centavos
@@ -524,7 +541,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                 >
                   Voltar
                 </button>
-                <button className="btn-primary" type="button" onClick={transferir} disabled={enviando}>
+                <button className="btn-primary" type="button" onClick={efetivar} disabled={enviando}>
                   {enviando ? 'Transferindo…' : 'Transferir'}
                 </button>
               </div>
@@ -565,8 +582,8 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
               <div className="tx-central">
                 <p className="tx-central-titulo neg">Transferência não concluída</p>
                 <p className="tx-central-texto">
-                  Não conseguimos confirmar a transferência a tempo. Por segurança,
-                  nenhum valor saiu da sua conta.
+                  {motivoFalha ||
+                    'Não conseguimos confirmar a transferência. Por segurança, nenhum valor saiu da sua conta.'}
                 </p>
               </div>
 
