@@ -65,6 +65,16 @@ function criarJanela() {
   });
   win.removeMenu();
 
+  // Ctrl+N abre outra janela do mesmo banco — bom para testar transferências
+  // entre duas contas lado a lado. Cada janela tem sessão própria (o token
+  // vive na memória do renderer), então dá para logar duas contas diferentes.
+  win.webContents.on('before-input-event', (evento, input) => {
+    if (input.type === 'keyDown' && input.control && input.key.toLowerCase() === 'n') {
+      evento.preventDefault();
+      criarJanela();
+    }
+  });
+
   if (app.isPackaged) {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   } else {

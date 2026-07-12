@@ -9,6 +9,10 @@
     "dev:meridiano": "cross-env BANCO=meridiano npm run dev",
     "dev:aurora": "cross-env BANCO=aurora npm run dev",
     "dev:vetor": "cross-env BANCO=vetor npm run dev",
+    "janela": "node scripts/electron-dev.js",
+    "janela:meridiano": "cross-env BANCO=meridiano npm run janela",
+    "janela:aurora": "cross-env BANCO=aurora npm run janela",
+    "janela:vetor": "cross-env BANCO=vetor npm run janela",
     "build": "vite build",
     "dist": "node scripts/dist.js",
     "dist:all": "node scripts/dist.js --all"

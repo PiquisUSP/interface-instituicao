@@ -395,21 +395,6 @@ button:disabled {
   color: var(--text-2);
   margin: 0 0 4px;
 }
-.extrato-fallback {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
-}
-.exemplo-aviso {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-bottom: 14px;
-  font-size: 0.84rem;
-}
-
 /* comprovante (detalhe de uma transação) */
 .comprovante-valor {
   font-size: 1.7rem;

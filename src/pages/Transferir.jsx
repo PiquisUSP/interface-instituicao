@@ -69,7 +69,9 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose, onTr
   const destinoOk = modo === 'chave' ? chave.trim() !== '' : conta.trim() !== '';
   // Transferir mais do que se tem falharia lá na frente — barra já aqui.
   const excedeSaldo = typeof saldoCentavos === 'number' && centavos > saldoCentavos;
-  const podeAvancar = centavos > 0 && destinoOk && !excedeSaldo;
+  // Transferir para si mesmo não faz sentido — barra assim que o destino resolve.
+  const ehPropriaConta = (d) => !!d && d.id === banco.instituicaoId && d.conta === numeroConta;
+  const podeAvancar = centavos > 0 && destinoOk && !excedeSaldo && preview.estado !== 'propria';
 
   // O destino já está entre os favoritos? Então não oferece salvar de novo.
   const jaFavorito =
@@ -159,11 +161,9 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose, onTr
       const resp = await resolverDestino(args);
       if (cancelado) return;
       if (resp.status === 200 && resp.data) {
-        setPreview({
-          estado: 'ok',
-          alvo,
-          destino: { id: resp.data.idInstituicao, conta: resp.data.numeroConta, nome: resp.data.nome },
-        });
+        const dest = { id: resp.data.idInstituicao, conta: resp.data.numeroConta, nome: resp.data.nome };
+        if (ehPropriaConta(dest)) setPreview({ estado: 'propria', destino: null, alvo });
+        else setPreview({ estado: 'ok', alvo, destino: dest });
       } else if (resp.status === 404) {
         setPreview({ estado: 'nao', destino: null, alvo });
       } else {
@@ -193,6 +193,10 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose, onTr
     }
     if (!NOME_POR_ID[cobranca.instituicao]) {
       setErro('Esse código de cobrança é de um banco que esta interface não conhece.');
+      return true;
+    }
+    if (cobranca.instituicao === banco.instituicaoId && cobranca.conta === numeroConta) {
+      setErro('Esse código de cobrança é da sua própria conta — mande-o para quem vai te pagar.');
       return true;
     }
     setErro('');
@@ -228,7 +232,12 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose, onTr
     setResolvendo(false);
 
     if (resp.status === 200 && resp.data) {
-      setDestino({ id: resp.data.idInstituicao, conta: resp.data.numeroConta, nome: resp.data.nome });
+      const dest = { id: resp.data.idInstituicao, conta: resp.data.numeroConta, nome: resp.data.nome };
+      if (ehPropriaConta(dest)) {
+        setErro('Não dá para transferir para a sua própria conta.');
+        return;
+      }
+      setDestino(dest);
       setEtapa('revisao');
     } else if (resp.status === 404) {
       setErro(modo === 'chave' ? 'Chave não encontrada.' : 'Conta de destino não encontrada.');
@@ -475,6 +484,11 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose, onTr
                 {preview.estado === 'nao' && (
                   <div className="tx-preview nao" role="status">
                     Nenhuma conta encontrada para {modo === 'chave' ? 'essa chave' : 'esses dados'}.
+                  </div>
+                )}
+                {preview.estado === 'propria' && (
+                  <div className="tx-preview nao" role="status">
+                    Essa é a sua própria conta — escolha outro destino.
                   </div>
                 )}
               </div>
