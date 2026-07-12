@@ -56,7 +56,8 @@ function criarJanela() {
   const win = new BrowserWindow({
     width: 1000,
     height: 720,
-    minWidth: 840,
+    // Mínimo baixo de propósito: o layout tem breakpoints em 900px e 600px.
+    minWidth: 480,
     minHeight: 560,
     title: `${config.nome} — Instituição`,
     backgroundColor: '#101318',
@@ -71,7 +72,8 @@ function criarJanela() {
     win.webContents.on('console-message', (_e, _nivel, mensagem) => {
       console.log(`[renderer] ${mensagem}`);
     });
-    win.loadURL('http://127.0.0.1:5173');
+    const porta = process.env.PORTA_VITE || config.portaDev || 5173;
+    win.loadURL(`http://127.0.0.1:${porta}`);
   }
 }
 

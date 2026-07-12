@@ -3,6 +3,7 @@
   "slogan": "Seu dinheiro, na direção certa.",
   "instituicaoId": "INST-0003",
   "apiBaseUrl": "http://localhost:8083",
+  "portaDev": 5175,
   "logo": "logo.svg",
   "cores": {
     "claro": { "primaria": "#c2410c", "texto": "#ffffff" },

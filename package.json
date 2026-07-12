@@ -5,7 +5,7 @@
   "author": "DSID",
   "main": "electron/main.js",
   "scripts": {
-    "dev": "concurrently -k -s first \"vite\" \"wait-on tcp:127.0.0.1:5173 && node scripts/electron-dev.js\"",
+    "dev": "concurrently -k -s first \"vite\" \"node scripts/electron-dev.js\"",
     "dev:meridiano": "cross-env BANCO=meridiano npm run dev",
     "dev:aurora": "cross-env BANCO=aurora npm run dev",
     "dev:vetor": "cross-env BANCO=vetor npm run dev",

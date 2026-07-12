@@ -3,6 +3,7 @@
   "slogan": "Tradição que se replica.",
   "instituicaoId": "INST-0001",
   "apiBaseUrl": "http://localhost:8081",
+  "portaDev": 5173,
   "logo": "logo.svg",
   "cores": {
     "claro": { "primaria": "#0b5c49", "texto": "#ffffff" },

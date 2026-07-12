@@ -1,7 +1,18 @@
 // Conversa com o servidor do banco através do processo main do Electron.
 // Toda resposta volta como { status, data }; status 0 = servidor não respondeu.
 
-const request = (req) => window.api.request(req);
+// Avisado quando uma chamada COM token volta 401: o token venceu no servidor.
+// O App usa isso para voltar ao login — só o login errado (sem token) não conta.
+let aoExpirarSessao = null;
+export function definirAoExpirarSessao(fn) {
+  aoExpirarSessao = fn;
+}
+
+const request = async (req) => {
+  const resp = await window.api.request(req);
+  if (resp.status === 401 && req.token && aoExpirarSessao) aoExpirarSessao();
+  return resp;
+};
 
 // O número da conta fica por conta do servidor, que gera um novo.
 export function criarConta({ cpf, nome, senha }) {

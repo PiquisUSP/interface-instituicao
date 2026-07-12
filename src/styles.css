@@ -581,7 +581,8 @@ button:disabled {
   text-align: center;
   color: var(--text);
   font-family: var(--sans);
-  font-size: 2.3rem;
+  /* encolhe junto com a janela em telas estreitas */
+  font-size: clamp(1.7rem, 8vw, 2.3rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -595,7 +596,7 @@ button:disabled {
   outline: none;
 }
 .valor-grande-static {
-  font-size: 2.3rem;
+  font-size: clamp(1.7rem, 8vw, 2.3rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -831,9 +832,266 @@ button:disabled {
   max-width: 300px;
 }
 
+.valor-grande-erro {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--neg);
+}
+.tx-central-titulo.pos {
+  color: var(--ok);
+}
+
+/* ---------- erros de campo ---------- */
+.field-erro {
+  font-size: 0.78rem;
+  color: var(--neg);
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--neg);
+}
+/* No grid do formulário de chaves, o erro ocupa a linha inteira. */
+.chave-form .chave-form-erro {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+}
+
+/* ---------- campo de senha com olhinho ---------- */
+.senha-campo {
+  position: relative;
+}
+.senha-campo input {
+  padding-right: 40px;
+}
+.senha-olho {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-2);
+  padding: 5px 7px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.senha-olho:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* ---------- medidor de força da senha ---------- */
+.senha-forca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-2);
+  margin-top: -8px;
+}
+.senha-forca-barras {
+  display: flex;
+  gap: 4px;
+}
+.senha-forca-barras i {
+  width: 26px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.senha-forca.fraca i:nth-child(1) {
+  background: var(--neg);
+}
+.senha-forca.media i:nth-child(-n + 2) {
+  background: var(--warn);
+}
+.senha-forca.forte i {
+  background: var(--ok);
+}
+
+/* ---------- saldo: ocultar e skeleton ---------- */
+.saldo-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.saldo-linha .saldo-valor {
+  flex: 1;
+  min-width: 0;
+}
+.icone-btn {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--text-2);
+  padding: 6px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.icone-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* ---------- skeleton (carregamento) ---------- */
+.skeleton {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(
+    100deg,
+    var(--surface-2) 40%,
+    color-mix(in srgb, var(--text-2) 16%, var(--surface-2)) 50%,
+    var(--surface-2) 60%
+  );
+  background-size: 200% 100%;
+  animation: sk-brilho 1.2s ease-in-out infinite;
+}
+@keyframes sk-brilho {
+  from { background-position: 120% 0; }
+  to { background-position: -80% 0; }
+}
+.sk-saldo {
+  width: 150px;
+  height: 30px;
+  vertical-align: middle;
+}
+.sk-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 6px 0;
+}
+.sk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sk-linha {
+  height: 12px;
+  width: 62%;
+}
+.sk-linha.curta {
+  width: 38%;
+  height: 10px;
+}
+.chave-skeleton {
+  margin-top: 14px;
+}
+
+/* ---------- copiar chave ---------- */
+.chave-list .btn-copiar {
+  margin-left: auto;
+  flex: none;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text-2);
+  font-size: 0.72rem;
+  padding: 3px 8px;
+}
+.chave-list .btn-copiar:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* ---------- toasts ---------- */
+.toasts {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 60;
+  pointer-events: none;
+}
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ok);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  box-shadow: 0 6px 24px -8px rgba(0, 0, 0, 0.35);
+  animation: toast-in 0.2s ease;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- modal de confirmação ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.4);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: drawer-fade 0.15s ease both;
+}
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  width: min(360px, 100%);
+  box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.45);
+}
+.modal-titulo {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.modal-texto {
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+  color: var(--text-2);
+}
+.modal-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.btn-primary.perigo {
+  background: var(--neg);
+  color: #fff;
+}
+
+/* ---------- janelas bem estreitas ---------- */
+@media (max-width: 600px) {
+  .app-header {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .usuario-sub {
+    display: none;
+  }
+  .painel-body {
+    padding: 14px;
+    gap: 14px;
+  }
+  .auth-form {
+    padding: 28px 22px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .drawer-body {
+    padding: 16px 14px 18px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drawer,
-  .drawer-backdrop {
+  .drawer-backdrop,
+  .modal-backdrop,
+  .skeleton,
+  .toast {
     animation: none;
   }
 }

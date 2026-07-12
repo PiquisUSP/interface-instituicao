@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   adicionarFavorito,
   listarFavoritos,
@@ -7,7 +7,10 @@ import {
   resolverDestino,
 } from '../api/client.js';
 import { formatarCentavos } from '../format.js';
+import { formatarChave, mascararNumeroConta, normalizarChave } from '../validacao.js';
 import Logo from '../components/Logo.jsx';
+import ModalConfirmar from '../components/ModalConfirmar.jsx';
+import { useToast } from '../components/Toasts.jsx';
 
 // Bancos de destino que a pessoa pode escolher pelo número da conta.
 const INSTITUICOES = [
@@ -33,8 +36,9 @@ function IconeCarteira() {
 export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   const { numeroConta, token } = sessao;
   const origemSub = `${banco.nome} · Conta ${numeroConta}`;
+  const avisar = useToast();
 
-  const [etapa, setEtapa] = useState('form'); // form | revisao | falha
+  const [etapa, setEtapa] = useState('form'); // form | revisao | sucesso | falha
   const [enviando, setEnviando] = useState(false);
   const [resolvendo, setResolvendo] = useState(false);
   const [centavos, setCentavos] = useState(0);
@@ -48,14 +52,52 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   const [favoritos, setFavoritos] = useState([]);
   const [salvar, setSalvar] = useState(false); // marcar o destino como favorito
   const [apelido, setApelido] = useState('');
+  // Favorito esperando a pessoa confirmar a remoção no modal.
+  const [removendo, setRemovendo] = useState(null);
+
+  const drawerRef = useRef(null);
 
   const destinoOk = modo === 'chave' ? chave.trim() !== '' : conta.trim() !== '';
-  const podeAvancar = centavos > 0 && destinoOk;
+  // Transferir mais do que se tem falharia lá na frente — barra já aqui.
+  const excedeSaldo = typeof saldoCentavos === 'number' && centavos > saldoCentavos;
+  const podeAvancar = centavos > 0 && destinoOk && !excedeSaldo;
 
   // O destino já está entre os favoritos? Então não oferece salvar de novo.
   const jaFavorito =
     !!destino &&
     favoritos.some((f) => f.idInstituicao === destino.id && f.numeroConta === destino.conta);
+
+  // Quem abriu o drawer recupera o foco quando ele fechar.
+  useEffect(() => {
+    const anterior = document.activeElement;
+    return () => anterior?.focus?.();
+  }, []);
+
+  // Esc fecha o drawer; Tab circula só entre os controles dele (focus trap).
+  useEffect(() => {
+    function aoTeclar(e) {
+      if (e.key === 'Escape') {
+        if (!enviando) onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focaveis = drawerRef.current?.querySelectorAll(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled)'
+      );
+      if (!focaveis?.length) return;
+      const primeiro = focaveis[0];
+      const ultimo = focaveis[focaveis.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && (document.activeElement === ultimo || !drawerRef.current.contains(document.activeElement))) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    }
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, [enviando, onClose]);
 
   // Favoritos ficam no servidor (banco da instituição). Traz ao abrir e recarrega
   // depois de salvar/remover.
@@ -75,7 +117,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
     setErro('');
     if (f.chave) {
       setModo('chave');
-      setChave(f.chave);
+      setChave(formatarChave(f.chave));
     } else {
       setModo('conta');
       setInstId(f.idInstituicao);
@@ -94,7 +136,9 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   // mostra pra quem vai o dinheiro, antes de prosseguir. Debounce pra não consultar o
   // Banco Central a cada tecla; a resposta boa é reaproveitada no "Continuar".
   useEffect(() => {
-    const alvo = modo === 'chave' ? chave.trim() : conta.trim();
+    // A chave vai na forma canônica (CPF/telefone só dígitos) — é assim que
+    // o servidor de chaves guarda e compara.
+    const alvo = modo === 'chave' ? normalizarChave(chave) : conta.trim();
     if (!alvo) {
       setPreview({ estado: 'idle', destino: null, alvo: '' });
       return undefined;
@@ -139,7 +183,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
     setErro('');
 
     // Já resolvido no preview? Aproveita e vai direto pra revisão.
-    const alvo = modo === 'chave' ? chave.trim() : conta.trim();
+    const alvo = modo === 'chave' ? normalizarChave(chave) : conta.trim();
     if (preview.estado === 'ok' && preview.alvo === alvo && preview.destino) {
       setDestino(preview.destino);
       setEtapa('revisao');
@@ -147,7 +191,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
     }
 
     setResolvendo(true);
-    const args = modo === 'chave' ? { chave: chave.trim() } : { instituicao: instId, conta: conta.trim() };
+    const args = modo === 'chave' ? { chave: alvo } : { instituicao: instId, conta: alvo };
     const resp = await resolverDestino(args);
     setResolvendo(false);
 
@@ -167,15 +211,19 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
     if (salvar && apelido.trim() && !jaFavorito) {
       adicionarFavorito(numeroConta, token, {
         apelido: apelido.trim(),
-        chave: modo === 'chave' ? chave.trim() : null,
+        chave: modo === 'chave' ? normalizarChave(chave) : null,
         idInstituicao: destino.id,
         numeroConta: destino.conta,
         nome: destino.nome,
       }).then((resp) => {
-        if (resp.status === 201) carregarFavoritos();
+        if (resp.status === 201) {
+          carregarFavoritos();
+          avisar('Favorito salvo.');
+        }
       });
     }
     // Esboço: segura 5s e cai na tela de falha (a coordenação real ainda não roda).
+    // Quando ela existir: resposta 2xx → setEtapa('sucesso'); erro/timeout → 'falha'.
     setTimeout(() => {
       setEnviando(false);
       setEtapa('falha');
@@ -224,7 +272,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   return (
     <>
       <div className="drawer-backdrop" onClick={enviando ? undefined : onClose} />
-      <aside className="drawer" role="dialog" aria-label="Transferir">
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Transferir" ref={drawerRef}>
         <div className="drawer-head">
           <Logo className="logo logo-media" />
           <span className="drawer-head-titulo">Transferir</span>
@@ -254,8 +302,14 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                     autoComplete="off"
                     autoFocus
                     aria-label="Valor da transferência"
+                    aria-invalid={excedeSaldo ? true : undefined}
                   />
                 </div>
+                {excedeSaldo && (
+                  <p className="valor-grande-erro" role="alert">
+                    Valor maior que o saldo disponível ({formatarCentavos(saldoCentavos)}).
+                  </p>
+                )}
               </div>
 
               {favoritos.length > 0 && (
@@ -270,14 +324,14 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                             <div className="item-card-titulo">{f.apelido}</div>
                             <div className="item-card-sub">
                               {f.nome || `Conta ${f.numeroConta}`}
-                              {f.chave ? ` · ${f.chave}` : ''}
+                              {f.chave ? ` · ${formatarChave(f.chave)}` : ''}
                             </div>
                           </div>
                         </button>
                         <button
                           type="button"
                           className="fav-remover"
-                          onClick={() => excluirFavorito(f.id)}
+                          onClick={() => setRemovendo(f)}
                           aria-label={`Remover favorito ${f.apelido}`}
                         >
                           ×
@@ -312,6 +366,7 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                     <input
                       value={chave}
                       onChange={(e) => setChave(e.target.value)}
+                      onBlur={() => setChave((c) => formatarChave(c))}
                       placeholder="CPF, e-mail, telefone…"
                       autoComplete="off"
                       aria-label="Chave"
@@ -335,9 +390,10 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                     <div className="field">
                       <input
                         value={conta}
-                        onChange={(e) => setConta(e.target.value)}
+                        onChange={(e) => setConta(mascararNumeroConta(e.target.value))}
                         placeholder="Número da conta"
                         autoComplete="off"
+                        inputMode="numeric"
                         aria-label="Número da conta"
                       />
                     </div>
@@ -440,6 +496,35 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
             </>
           )}
 
+          {etapa === 'sucesso' && destino && (
+            <>
+              <div className="tx-central">
+                <p className="tx-central-titulo pos">Transferência concluída</p>
+                <p className="tx-central-texto">
+                  O dinheiro saiu da sua conta e chegou para quem você indicou.
+                </p>
+              </div>
+
+              {cardDestino('Quem recebeu')}
+
+              <div className="tx-secao">
+                <p className="tx-secao-titulo">Valor</p>
+                <div className="item-card">
+                  <div className="item-card-corpo">
+                    <div className="item-card-titulo">{formatarCentavos(centavos)}</div>
+                    <div className="item-card-sub" style={{ color: 'var(--ok)' }}>Concluída</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="transferir-acoes">
+                <button className="btn-primary" type="button" onClick={onClose}>
+                  Fechar
+                </button>
+              </div>
+            </>
+          )}
+
           {etapa === 'falha' && destino && (
             <>
               <div className="tx-central">
@@ -473,6 +558,19 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
             </>
           )}
         </div>
+
+        {removendo && (
+          <ModalConfirmar
+            titulo="Remover favorito"
+            texto={`Remover “${removendo.apelido}” dos favoritos? Dá para salvar de novo na próxima transferência.`}
+            rotuloConfirmar="Remover"
+            onConfirmar={() => {
+              excluirFavorito(removendo.id);
+              setRemovendo(null);
+            }}
+            onCancelar={() => setRemovendo(null)}
+          />
+        )}
       </aside>
     </>
   );

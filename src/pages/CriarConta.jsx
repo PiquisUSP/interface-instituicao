@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { criarConta, mensagemErro } from '../api/client.js';
 import BrandPanel from '../components/BrandPanel.jsx';
+import CampoSenha from '../components/CampoSenha.jsx';
+import { forcaSenha, mascararCpfDigitando, SENHA_MINIMO, soDigitos, validarCpf } from '../validacao.js';
+
+const ROTULO_FORCA = { fraca: 'senha fraca', media: 'senha razoável', forte: 'senha forte' };
 
 export default function CriarConta({ banco, onVoltar }) {
   const [nome, setNome] = useState('');
@@ -8,18 +12,24 @@ export default function CriarConta({ banco, onVoltar }) {
   const [senha, setSenha] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
   const [erro, setErro] = useState('');
+  // Erros por campo aparecem quando a pessoa sai do campo, não a cada tecla.
+  const [erroCpf, setErroCpf] = useState('');
+  const [erroSenha, setErroSenha] = useState('');
+  const [erroConfirmacao, setErroConfirmacao] = useState('');
   const [numeroCriado, setNumeroCriado] = useState('');
   const [carregando, setCarregando] = useState(false);
+
+  const forca = forcaSenha(senha);
+  const preenchido = nome.trim() && cpf.trim() && senha && confirmacao;
+  const valido =
+    preenchido && validarCpf(cpf) && senha.length >= SENHA_MINIMO && senha === confirmacao;
 
   async function criar(e) {
     e.preventDefault();
     setErro('');
-    if (senha !== confirmacao) {
-      setErro('As senhas não são iguais. Confira e tente de novo.');
-      return;
-    }
     setCarregando(true);
-    const resp = await criarConta({ cpf: cpf.trim(), nome: nome.trim(), senha });
+    // CPF vai só com os dígitos — é a forma canônica que o resto do sistema compara.
+    const resp = await criarConta({ cpf: soDigitos(cpf), nome: nome.trim(), senha });
     setCarregando(false);
     if (resp.status === 201 && resp.data) {
       setNumeroCriado(resp.data.numeroConta);
@@ -66,37 +76,62 @@ export default function CriarConta({ banco, onVoltar }) {
             <input
               id="criarCpf"
               value={cpf}
-              onChange={(e) => setCpf(e.target.value)}
+              onChange={(e) => {
+                setCpf(mascararCpfDigitando(e.target.value));
+                setErroCpf('');
+              }}
+              onBlur={() => {
+                if (cpf && !validarCpf(cpf)) setErroCpf('CPF inválido — confira os números.');
+              }}
               placeholder="529.982.247-25"
               autoComplete="off"
+              inputMode="numeric"
+              aria-invalid={erroCpf ? true : undefined}
             />
+            {erroCpf && <span className="field-erro" role="alert">{erroCpf}</span>}
           </div>
-          <div className="field">
-            <label htmlFor="criarSenha">Senha</label>
-            <input
-              id="criarSenha"
-              type="password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder="escolha uma senha"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="criarConfirmacao">Confirme a senha</label>
-            <input
-              id="criarConfirmacao"
-              type="password"
-              value={confirmacao}
-              onChange={(e) => setConfirmacao(e.target.value)}
-              placeholder="repita a senha"
-            />
-          </div>
+          <CampoSenha
+            id="criarSenha"
+            label="Senha"
+            value={senha}
+            onChange={(e) => {
+              setSenha(e.target.value);
+              setErroSenha('');
+            }}
+            onBlur={() => {
+              if (senha && senha.length < SENHA_MINIMO) {
+                setErroSenha(`A senha precisa de pelo menos ${SENHA_MINIMO} caracteres.`);
+              }
+            }}
+            placeholder={`pelo menos ${SENHA_MINIMO} caracteres`}
+            erro={erroSenha}
+          />
+          {senha && (
+            <div className={`senha-forca ${forca}`}>
+              <span className="senha-forca-barras" aria-hidden="true">
+                <i /><i /><i />
+              </span>
+              {ROTULO_FORCA[forca]}
+            </div>
+          )}
+          <CampoSenha
+            id="criarConfirmacao"
+            label="Confirme a senha"
+            value={confirmacao}
+            onChange={(e) => {
+              setConfirmacao(e.target.value);
+              setErroConfirmacao('');
+            }}
+            onBlur={() => {
+              if (confirmacao && senha !== confirmacao) {
+                setErroConfirmacao('As senhas não são iguais. Confira e tente de novo.');
+              }
+            }}
+            placeholder="repita a senha"
+            erro={erroConfirmacao}
+          />
           {erro && <div className="alerta erro" role="alert">{erro}</div>}
-          <button
-            className="btn-primary"
-            type="submit"
-            disabled={carregando || !nome.trim() || !cpf.trim() || !senha || !confirmacao}
-          >
+          <button className="btn-primary" type="submit" disabled={carregando || !valido}>
             {carregando ? 'Criando…' : 'Criar conta'}
           </button>
           <button className="link-btn" type="button" onClick={() => onVoltar('')}>
