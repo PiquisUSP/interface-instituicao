@@ -363,14 +363,87 @@ button:disabled {
   padding: 0;
 }
 .extrato-list li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 14px;
-  padding: 11px 0;
   border-top: 1px solid var(--line);
+  padding: 2px 0;
 }
 .extrato-list li:first-child {
   border-top: none;
+}
+/* Cada linha é um botão: clicar abre o comprovante da transação. */
+.extrato-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  padding: 9px 8px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+}
+.extrato-item:hover {
+  background: var(--surface-2);
+}
+.extrato-grupo + .extrato-grupo {
+  margin-top: 14px;
+}
+.extrato-dia {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin: 0 0 4px;
+}
+.extrato-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.exemplo-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+}
+
+/* comprovante (detalhe de uma transação) */
+.comprovante-valor {
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 14px;
+}
+.comprovante-valor.pos {
+  color: var(--ok);
+}
+.comprovante-valor.neg {
+  color: var(--neg);
+}
+.comprovante-linhas {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 18px;
+  margin: 0 0 18px;
+  font-size: 0.86rem;
+}
+.comprovante-linhas dt {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.comprovante-linhas dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.comprovante-conta {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-2);
+  margin-top: 2px;
 }
 .tx-desc {
   font-size: 0.9rem;

@@ -8,7 +8,7 @@ import {
   mensagemErro,
   registrarChave,
 } from '../api/client.js';
-import { formatarCentavos, formatarDataHora, mascararCpf } from '../format.js';
+import { formatarCentavos, mascararCpf } from '../format.js';
 import {
   formatarChave,
   mascararCpfDigitando,
@@ -20,6 +20,8 @@ import {
 import Logo from '../components/Logo.jsx';
 import IconeOlho from '../components/IconeOlho.jsx';
 import { useToast } from '../components/Toasts.jsx';
+import SkeletonLinhas from '../components/Skeleton.jsx';
+import Extrato from '../components/Extrato.jsx';
 import Transferir from './Transferir.jsx';
 import Cobrar from './Cobrar.jsx';
 
@@ -172,58 +174,6 @@ export default function Painel({ banco, sessao, onSair }) {
         <Cobrar banco={banco} numeroConta={numeroConta} onClose={() => setCobrando(false)} />
       )}
     </div>
-  );
-}
-
-function SkeletonLinhas({ quantidade }) {
-  return (
-    <div className="sk-lista" aria-hidden="true">
-      {Array.from({ length: quantidade }, (_, i) => (
-        <div key={i} className="sk-item">
-          <span className="skeleton sk-linha" />
-          <span className="skeleton sk-linha curta" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Extrato({ extrato, numeroConta }) {
-  if (extrato === null) {
-    return <SkeletonLinhas quantidade={4} />;
-  }
-  if (extrato.erro) {
-    return (
-      <p className="vazio">
-        Não foi possível carregar o extrato. Use o “atualizar” ali em cima para tentar de novo.
-      </p>
-    );
-  }
-  const { transacoes } = extrato;
-  if (transacoes.length === 0) {
-    return <p className="vazio">Você ainda não tem movimentações na sua conta.</p>;
-  }
-  return (
-    <ul className="extrato-list">
-      {transacoes.map((t, i) => {
-        const recebida = t.contaDestino === numeroConta;
-        const outraConta = recebida ? t.contaOrigem : t.contaDestino;
-        return (
-          <li key={t.id ?? i}>
-            <span className="tx-desc">
-              {recebida ? 'Transferência recebida' : 'Transferência enviada'}
-            </span>
-            <span className="tx-meta">
-              {recebida ? 'de' : 'para'} {outraConta ?? '—'} · {formatarDataHora(t.horaTransacao)}
-            </span>
-            <span className={`tx-valor ${recebida ? 'pos' : 'neg'}`}>
-              {recebida ? '+ ' : '− '}
-              {formatarCentavos(Math.abs(t.valorCentavos))}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
