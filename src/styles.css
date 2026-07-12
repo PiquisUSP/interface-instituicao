@@ -467,9 +467,13 @@ button:disabled {
 }
 
 /* ---------- transferência (drawer) ---------- */
-.saldo-acao {
-  width: 100%;
+.saldo-acoes {
+  display: flex;
+  gap: 10px;
   margin-top: 14px;
+}
+.saldo-acoes > * {
+  flex: 1;
 }
 .drawer-backdrop {
   position: fixed;
@@ -1060,6 +1064,30 @@ button:disabled {
 .btn-primary.perigo {
   background: var(--neg);
   color: #fff;
+}
+
+/* ---------- cobrança copia e cola ---------- */
+.cobranca-valor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cobranca-valor span {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.cobranca-codigo {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 10px 12px;
+  margin: 14px 0 16px;
+  overflow-wrap: anywhere;
+  /* um clique seleciona o código inteiro, para copiar à mão se preciso */
+  user-select: all;
 }
 
 /* ---------- janelas bem estreitas ---------- */

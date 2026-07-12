@@ -21,6 +21,7 @@ import Logo from '../components/Logo.jsx';
 import IconeOlho from '../components/IconeOlho.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import Transferir from './Transferir.jsx';
+import Cobrar from './Cobrar.jsx';
 
 const TIPOS_CHAVE = ['CPF', 'TELEFONE', 'EMAIL', 'ALEATORIA'];
 
@@ -61,6 +62,7 @@ export default function Painel({ banco, sessao, onSair }) {
   const [erroConsulta, setErroConsulta] = useState('');
   const [atualizando, setAtualizando] = useState(false);
   const [transferindo, setTransferindo] = useState(false);
+  const [cobrando, setCobrando] = useState(false);
   const [saldoOculto, setSaldoOculto] = useState(
     () => localStorage.getItem('saldoOculto') === '1'
   );
@@ -143,13 +145,14 @@ export default function Painel({ banco, sessao, onSair }) {
               </button>
             </div>
             {erroConsulta && <div className="alerta erro" role="alert">{erroConsulta}</div>}
-            <button
-              className="btn-primary saldo-acao"
-              type="button"
-              onClick={() => setTransferindo(true)}
-            >
-              Transferir
-            </button>
+            <div className="saldo-acoes">
+              <button className="btn-primary" type="button" onClick={() => setTransferindo(true)}>
+                Transferir
+              </button>
+              <button className="btn-ghost" type="button" onClick={() => setCobrando(true)}>
+                Cobrar
+              </button>
+            </div>
           </section>
 
           <ChavesPiquis banco={banco} numeroConta={numeroConta} token={token} cpf={cpf} />
@@ -164,6 +167,9 @@ export default function Painel({ banco, sessao, onSair }) {
       </div>
       {transferindo && (
         <Transferir banco={banco} sessao={sessao} saldoCentavos={saldo} onClose={() => setTransferindo(false)} />
+      )}
+      {cobrando && (
+        <Cobrar banco={banco} numeroConta={numeroConta} onClose={() => setCobrando(false)} />
       )}
     </div>
   );

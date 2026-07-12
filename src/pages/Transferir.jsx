@@ -7,7 +7,13 @@ import {
   resolverDestino,
 } from '../api/client.js';
 import { formatarCentavos } from '../format.js';
-import { formatarChave, mascararNumeroConta, normalizarChave } from '../validacao.js';
+import {
+  formatarChave,
+  mascararChaveDigitando,
+  mascararNumeroConta,
+  normalizarChave,
+} from '../validacao.js';
+import { lerCodigoCobranca, pareceCodigoCobranca } from '../cobranca.js';
 import Logo from '../components/Logo.jsx';
 import ModalConfirmar from '../components/ModalConfirmar.jsx';
 import { useToast } from '../components/Toasts.jsx';
@@ -170,6 +176,29 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
   function onValor(e) {
     const d = e.target.value.replace(/\D/g, '');
     setCentavos(d ? parseInt(d, 10) : 0);
+  }
+
+  // Colou um código de cobrança em algum campo de destino? Preenche banco,
+  // conta e valor de uma vez; o preview resolve o destinatário como sempre.
+  // Devolve true quando o texto era um código (válido ou não) e já foi tratado.
+  function aplicarCodigoCobranca(texto) {
+    if (!pareceCodigoCobranca(texto)) return false;
+    const cobranca = lerCodigoCobranca(texto);
+    if (!cobranca) {
+      setErro('Código de cobrança incompleto — copie e cole o código inteiro.');
+      return true;
+    }
+    if (!NOME_POR_ID[cobranca.instituicao]) {
+      setErro('Esse código de cobrança é de um banco que esta interface não conhece.');
+      return true;
+    }
+    setErro('');
+    setModo('conta');
+    setInstId(cobranca.instituicao);
+    setConta(cobranca.conta);
+    setChave('');
+    if (cobranca.centavos) setCentavos(cobranca.centavos);
+    return true;
   }
 
   // Pergunta o destino de verdade: a instituição consulta o Banco Central, que roteia
@@ -365,9 +394,12 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                   <div className="field">
                     <input
                       value={chave}
-                      onChange={(e) => setChave(e.target.value)}
+                      onChange={(e) => {
+                        if (aplicarCodigoCobranca(e.target.value)) return;
+                        setChave(mascararChaveDigitando(e.target.value));
+                      }}
                       onBlur={() => setChave((c) => formatarChave(c))}
-                      placeholder="CPF, e-mail, telefone…"
+                      placeholder="CPF, e-mail, telefone ou copia e cola…"
                       autoComplete="off"
                       aria-label="Chave"
                     />
@@ -390,7 +422,10 @@ export default function Transferir({ banco, sessao, saldoCentavos, onClose }) {
                     <div className="field">
                       <input
                         value={conta}
-                        onChange={(e) => setConta(mascararNumeroConta(e.target.value))}
+                        onChange={(e) => {
+                          if (aplicarCodigoCobranca(e.target.value)) return;
+                          setConta(mascararNumeroConta(e.target.value));
+                        }}
                         placeholder="Número da conta"
                         autoComplete="off"
                         inputMode="numeric"

@@ -71,6 +71,24 @@ export function normalizarChave(texto) {
 }
 
 /**
+ * Máscara ao vivo do campo de chave (CPF, telefone ou e-mail no mesmo campo).
+ * Enquanto a pessoa digita dígitos, formata como CPF; se os 11 dígitos não
+ * fecharem os verificadores, é telefone celular. Texto com letra ou @ (e-mail,
+ * chave aleatória) passa reto. O caso do fixo (10 dígitos) se resolve no blur,
+ * com formatarChave.
+ */
+export function mascararChaveDigitando(texto) {
+  const t = texto ?? '';
+  const d = soDigitos(t);
+  if (!d || !pareceNumerico(t) || d.length > 11) return t;
+  // Já está com cara de telefone (ou a pessoa abriu parêntese)? Segue telefone —
+  // senão apagar um dígito de um telefone completo voltaria para o formato de CPF.
+  if (t.startsWith('(')) return mascararTelefoneDigitando(d);
+  if (d.length === 11 && !validarCpf(d)) return mascararTelefoneDigitando(d);
+  return mascararCpfDigitando(d);
+}
+
+/**
  * Deixa uma chave apresentável: CPF ganha pontos e traço (reconhecido pelos
  * dígitos verificadores), telefone ganha DDD entre parênteses, o resto fica como está.
  */
