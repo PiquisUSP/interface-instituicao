@@ -1,7 +1,8 @@
 # Interface da Instituição (Electron + React, white-label)
 
-Cliente desktop da [instituicao](../instituicao/): criar conta, login, saldo, extrato e
-cadastro de chaves Piquis. O app é **white-label** — a mesma base de código assume a
+Cliente desktop da [instituicao](../instituicao/): criar conta, login, saldo, extrato,
+**transferências** (por chave Pix, banco+conta ou código de cobrança), favoritos e chaves
+Piquis. O app é **white-label** — a mesma base de código assume a
 identidade visual (cores, logo, nome) de qualquer banco definido em [`bancos/`](bancos/),
 escolhido por parâmetro de linha de comando em desenvolvimento ou embutido no executável
 no empacotamento.
@@ -47,20 +48,17 @@ sua cor primária para os dois fundos.
 
 ## Rodar em desenvolvimento
 
-Pré-requisitos: Node 20+ e o backend `instituicao` no ar (modo local basta):
+Pré-requisitos: **Node 20+** e o **backend no ar** — suba-o pelo `docker compose` da raiz
+(ver [README da raiz](../README.md)). Cada banco aponta para a instituição publicada pelo
+compose: Meridiano → `:8081`, Aurora → `:8082`, Vetor → `:8083`.
 
-```powershell
-# na pasta ../instituicao
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--instituicao.raft.enabled=false"
-```
-
-Depois:
+Com o backend rodando:
 
 ```powershell
 npm install
-npm run dev              # banco padrão (meridiano)
-npm run dev:aurora       # mesma UI, identidade do Aurora
-npm run dev:vetor        # idem, Vetor
+npm run dev:meridiano    # Banco Meridiano -> http://localhost:8081
+npm run dev:aurora       # Aurora          -> http://localhost:8082
+npm run dev:vetor        # Vetor           -> http://localhost:8083
 ```
 
 Os scripts `dev:*` só definem a variável `BANCO`; rodando o Electron diretamente também
@@ -86,11 +84,11 @@ instalador.
   está sujeito a CORS. Isso também mantém `contextIsolation` ligado e o renderer sem Node.
 - **Sessão sticky** — o login fica em memória no nó do backend; o app fala sempre com o
   mesmo `apiBaseUrl`. Na barra de status dá para conferir o endereço em uso.
-- **Chaves Piquis** — o backend não expõe listagem de chaves por conta, então a tela lista
-  apenas as chaves cadastradas na sessão atual.
-- **Saldo/extrato** — o backend ainda não tem depósito/transferência, então o saldo vem 0
-  e o extrato vazio; a UI já formata `saldoCentavos`/`valorCentavos` em BRL e monta o
-  extrato com direção (recebida/enviada) quando essas operações existirem.
+- **Transferências** — por **chave Pix**, por **banco + conta** ou colando um **código de
+  cobrança**. A tela resolve o destinatário (`GET /destino`) antes de confirmar e mostra o nome
+  de quem vai receber; um destino pode ser salvo como **favorito**.
+- **Saldo/extrato** — a conta nasce com um saldo; a UI formata `saldoCentavos`/`valorCentavos`
+  em BRL e monta o extrato com direção (recebida/enviada) e data/hora a partir das transações.
 
 ## Mapa de telas ↔ API
 
@@ -100,7 +98,10 @@ instalador.
 | Login | `POST /sessoes` | `200` → guarda `{token, numeroConta}` em memória |
 | Painel · saldo | `GET /contas/{n}/saldo` | `200` → `saldoCentavos` formatado em BRL |
 | Painel · extrato | `GET /contas/{n}/extrato` | `200` → lista com direção e data/hora |
-| Painel · chaves | `POST /contas/{n}/chaves` | `201` → adiciona à lista da sessão |
+| Painel · chaves | `POST` / `GET /contas/{n}/chaves` | cadastra e lista as chaves da conta |
+| Transferir · destino | `GET /destino?chave=` ou `?instituicao=&conta=` | `200` → nome do destinatário |
+| Transferir | `POST /contas/{n}/transferir` | `200` → transferência concluída |
+| Favoritos | `GET`/`POST`/`DELETE /contas/{n}/favoritos` | destinos salvos com apelido |
 
 Erros exibem a mensagem `{ "erro": "..." }` do servidor quando presente; sem resposta o
 app explica que o servidor parece fora do ar (401 sessão inválida, 409 conflito, 503 Raft
